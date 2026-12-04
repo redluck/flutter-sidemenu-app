@@ -150,6 +150,7 @@ class _Page1State extends State<Page1> {
                               scrollController: _listController,
                               selectedPlaceIdNotifier: _selectedIdNotifier,
                               selectedSet: widget.filterBySet,
+                              onDetailTap: _onMarkerTap,
                               onItemTap: (id, lat, lon) {
                                 _onListItemPressed(
                                   id,

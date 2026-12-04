@@ -7,6 +7,15 @@ class LandmarksList extends StatelessWidget {
   final bool collapsed;
   final ScrollController scrollController;
   final void Function(String id, num lat, num lon) onItemTap;
+  final void Function(
+    String id,
+    String name,
+    String description,
+    String set,
+    double latitude,
+    double longitude,
+  )
+  onDetailTap;
   final ValueNotifier<String> selectedPlaceIdNotifier;
   final String? selectedSet;
 
@@ -15,6 +24,7 @@ class LandmarksList extends StatelessWidget {
     required this.collapsed,
     required this.scrollController,
     required this.onItemTap,
+    required this.onDetailTap,
     required this.selectedPlaceIdNotifier,
     this.selectedSet,
   });
@@ -62,6 +72,16 @@ class LandmarksList extends StatelessWidget {
                               latitude: place['latitude'],
                               longitude: place['longitude'],
                               isSelected: isSelected,
+                              onDetailTap: () {
+                                onDetailTap(
+                                  place.id,
+                                  place['name'],
+                                  place['description'] ?? '',
+                                  place['set'] ?? '',
+                                  (place['latitude'] as num).toDouble(),
+                                  (place['longitude'] as num).toDouble(),
+                                );
+                              },
                               onTap: () {
                                 onItemTap(
                                   place.id,

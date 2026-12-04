@@ -53,6 +53,12 @@ class _HomePageState extends State<HomePage> {
       initialLatitude: 51.4300,
       initialLongitude: -0.1278,
     ),
+    const Page1(
+      key: ValueKey('page1-warsaw'),
+      filterBySet: 'Warsaw',
+      initialLatitude: 52.2297,
+      initialLongitude: 21.0122,
+    ),
     const Page2(),
     const Page3(),
   ];
@@ -61,6 +67,7 @@ class _HomePageState extends State<HomePage> {
   final List<String> _appBarTitles = <String>[
     'Title One',
     'London',
+    'Warsaw',
     'Title Two',
     'Title Three',
   ];
@@ -129,19 +136,27 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.settings),
-              title: const Text('Page 2'),
-              selected: _selectedIndex == 2,
+              leading: const Icon(Icons.home),
+              title: const Text('Warsaw'),
+              selected: _selectedIndex == 2, // Highlight if selected
               onTap: () {
                 _onItemTapped(2);
               },
             ),
             ListTile(
-              leading: const Icon(Icons.info),
-              title: const Text('Page 3'),
-              selected: _selectedIndex == 3,
+              leading: const Icon(Icons.settings),
+              title: const Text('Page 2'),
+              selected: _selectedIndex == 3, // Highlight if selected
               onTap: () {
                 _onItemTapped(3);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.info),
+              title: const Text('Page 3'),
+              selected: _selectedIndex == 4,
+              onTap: () {
+                _onItemTapped(4);
               },
             ),
           ],

@@ -7,6 +7,7 @@ class LandmarksListItem extends StatelessWidget {
   final num longitude;
   final bool isSelected;
   final VoidCallback onTap;
+  final VoidCallback onDetailTap;
 
   const LandmarksListItem({
     super.key,
@@ -16,25 +17,28 @@ class LandmarksListItem extends StatelessWidget {
     required this.longitude,
     required this.isSelected,
     required this.onTap,
+    required this.onDetailTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.blue.shade400 : Colors.grey.shade200,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: ListTile(
-          contentPadding: const EdgeInsets.all(8),
-          title: Text(name),
-          subtitle: Text(description),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 100),
+      margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isSelected ? Colors.blue.shade400 : Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(8),
+        title: Text(name),
+        subtitle: Text(description),
+        onTap: onTap,
+        trailing: IconButton(
+          icon: const Icon(Icons.info_outline),
+          tooltip: 'Mostra dettagli',
+          onPressed: onDetailTap,
         ),
       ),
     );
