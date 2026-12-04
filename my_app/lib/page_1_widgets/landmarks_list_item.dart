@@ -36,7 +36,7 @@ class LandmarksListItem extends StatelessWidget {
         subtitle: Text(description),
         onTap: onTap,
         trailing: IconButton(
-          icon: const Icon(Icons.info_outline),
+          icon: Icon(Icons.chevron_right, color: Colors.green[700], size: 40),
           tooltip: 'Mostra dettagli',
           onPressed: onDetailTap,
         ),

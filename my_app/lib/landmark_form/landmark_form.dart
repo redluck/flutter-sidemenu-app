@@ -44,7 +44,7 @@ class _LandmarkFormState extends State<LandmarkForm> {
   void initState() {
     super.initState();
     _mapController = FormMapController();
-    
+
     // Se ci sono coordinate iniziali, usa quelle
     if (widget.initialLatitude != null && widget.initialLongitude != null) {
       _selectedLat = widget.initialLatitude;
@@ -70,6 +70,7 @@ class _LandmarkFormState extends State<LandmarkForm> {
           'Landmark Form',
           style: TextStyle(color: Colors.white),
         ),
+        iconTheme: const IconThemeData(color: Colors.white),
         backgroundColor: Color(0xFF1B5E20),
       ),
       body: SafeArea(

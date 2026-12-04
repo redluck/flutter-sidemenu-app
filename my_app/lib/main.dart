@@ -92,6 +92,7 @@ class _HomePageState extends State<HomePage> {
           _appBarTitles[_selectedIndex],
           style: TextStyle(color: Colors.white),
         ),
+        iconTheme: const IconThemeData(color: Colors.white),
         backgroundColor: Color(0xFF1B5E20),
       ),
       /*-------------------------+
