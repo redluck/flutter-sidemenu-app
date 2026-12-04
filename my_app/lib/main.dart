@@ -129,7 +129,7 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.home),
+              leading: const Text('🇬🇧', style: TextStyle(fontSize: 22)),
               title: const Text('London'),
               selected: _selectedIndex == 1, // Highlight if selected
               onTap: () {
@@ -137,7 +137,7 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.home),
+              leading: const Text('🇵🇱', style: TextStyle(fontSize: 22)),
               title: const Text('Warsaw'),
               selected: _selectedIndex == 2, // Highlight if selected
               onTap: () {
