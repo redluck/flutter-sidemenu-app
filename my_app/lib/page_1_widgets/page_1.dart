@@ -23,6 +23,7 @@ class Page1 extends StatefulWidget {
 
 class _Page1State extends State<Page1> {
   bool _isCollapsed = false;
+  bool _isListHovered = false;
   bool _markerTapped = false;
   String _selectedId = '';
   late final ValueNotifier<String> _selectedIdNotifier;
@@ -55,6 +56,11 @@ class _Page1State extends State<Page1> {
     setState(() {
       _isCollapsed = !_isCollapsed;
     });
+  }
+
+  void _setListHovered(bool isHovered) {
+    if (_isListHovered == isHovered) return;
+    setState(() => _isListHovered = isHovered);
   }
 
   void _onMarkerTap(String id, String name, String description, String set, double latitude, double longitude) {
@@ -99,6 +105,7 @@ class _Page1State extends State<Page1> {
               child: HomeMap(
                 onMarkerTap: _onMarkerTap,
                 controller: _mapController,
+                gesturesEnabled: !_isListHovered,
                 selectedPlaceIdNotifier: _selectedIdNotifier,
                 selectedSet: widget.filterBySet,
                 initialCenter: widget.initialLatitude != null && widget.initialLongitude != null
@@ -113,63 +120,67 @@ class _Page1State extends State<Page1> {
               left: 8,
               right: 8,
               bottom: 8,
-              child: Material(
-                elevation: 8,
-                borderRadius: BorderRadius.circular(12),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  curve: Curves.easeInOut,
-                  height: _isCollapsed ? _collapsedHeight : _expandedHeight,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      /*--------------------------------------------------+
+              child: MouseRegion(
+                onEnter: (_) => _setListHovered(true),
+                onExit: (_) => _setListHovered(false),
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeInOut,
+                    height: _isCollapsed ? _collapsedHeight : _expandedHeight,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        /*--------------------------------------------------+
                       | Row con i pulsanti                                |
                       +--------------------------------------------------*/
-                      ActionsRow(
-                        collapsed: _isCollapsed,
-                        listIconVisible: _markerTapped,
-                        onOpenClosePressed: _toggleCollapse,
-                        onListPressed: _onIconListPressed,
-                        onMyLocationPressed: _onMyLocationPressed,
-                      ),
-                      /*--------------------------------------------------+
+                        ActionsRow(
+                          collapsed: _isCollapsed,
+                          listIconVisible: _markerTapped,
+                          onOpenClosePressed: _toggleCollapse,
+                          onListPressed: _onIconListPressed,
+                          onMyLocationPressed: _onMyLocationPressed,
+                        ),
+                        /*--------------------------------------------------+
                       | Lista                                             |
                       +--------------------------------------------------*/
-                      !_markerTapped
-                          ? LandmarksList(
-                              collapsed: _isCollapsed,
-                              scrollController: _listController,
-                              selectedPlaceIdNotifier: _selectedIdNotifier,
-                              selectedSet: widget.filterBySet,
-                              onDetailTap: _onMarkerTap,
-                              onItemTap: (id, lat, lon) {
-                                _onListItemPressed(
-                                  id,
-                                  lat.toDouble(),
-                                  lon.toDouble(),
-                                );
-                              },
-                            )
-                          : DetailCard(
-                              placeId: _selectedId,
-                              title: _selectedTitle,
-                              description: _selectedDescription,
-                              set: _selectedSet,
-                              latitude: _selectedLatitude,
-                              longitude: _selectedLongitude,
-                              collapsed: _isCollapsed,
-                              onDelete: _onIconListPressed,
-                            ),
-                    ],
+                        !_markerTapped
+                            ? LandmarksList(
+                                collapsed: _isCollapsed,
+                                scrollController: _listController,
+                                selectedPlaceIdNotifier: _selectedIdNotifier,
+                                selectedSet: widget.filterBySet,
+                                onDetailTap: _onMarkerTap,
+                                onItemTap: (id, lat, lon) {
+                                  _onListItemPressed(
+                                    id,
+                                    lat.toDouble(),
+                                    lon.toDouble(),
+                                  );
+                                },
+                              )
+                            : DetailCard(
+                                placeId: _selectedId,
+                                title: _selectedTitle,
+                                description: _selectedDescription,
+                                set: _selectedSet,
+                                latitude: _selectedLatitude,
+                                longitude: _selectedLongitude,
+                                collapsed: _isCollapsed,
+                                onDelete: _onIconListPressed,
+                              ),
+                      ],
+                    ),
                   ),
                 ),
               ),

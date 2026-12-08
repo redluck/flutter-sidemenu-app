@@ -11,11 +11,13 @@ class FormMap extends StatefulWidget {
   final void Function(double lat, double lon) onPositionSet;
   final double? initialLatitude;
   final double? initialLongitude;
+  final bool gesturesEnabled;
 
   const FormMap({
     super.key,
     required this.controller,
     required this.onPositionSet,
+    this.gesturesEnabled = true,
     this.initialLatitude,
     this.initialLongitude,
   });
@@ -204,6 +206,10 @@ class _FormMapState extends State<FormMap> {
                 zoom: 16,
               ),
               styleString: styleSnapshot.data!,
+              scrollGesturesEnabled: widget.gesturesEnabled,
+              zoomGesturesEnabled: widget.gesturesEnabled,
+              rotateGesturesEnabled: widget.gesturesEnabled,
+              tiltGesturesEnabled: widget.gesturesEnabled,
               onMapCreated: (controller) => _mapController = controller,
               onStyleLoadedCallback: _onStyleLoaded,
               onMapClick: (point, coordinates) {

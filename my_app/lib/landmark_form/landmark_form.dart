@@ -27,6 +27,7 @@ class LandmarkForm extends StatefulWidget {
 
 class _LandmarkFormState extends State<LandmarkForm> {
   bool _isCollapsed = false;
+  bool _isFormHovered = false;
   static const double _expandedHeight = 440;
   static const double _collapsedHeight = 75;
   late final FormMapController _mapController;
@@ -58,6 +59,11 @@ class _LandmarkFormState extends State<LandmarkForm> {
     });
   }
 
+  void _setFormHovered(bool isHovered) {
+    if (_isFormHovered == isHovered) return;
+    setState(() => _isFormHovered = isHovered);
+  }
+
   Future<void> _onMyLocationPressed() async {
     await _mapController.centerOnCurrentLocation();
   }
@@ -83,6 +89,7 @@ class _LandmarkFormState extends State<LandmarkForm> {
               child: FormMap(
                 onPositionSet: _onPositionSet,
                 controller: _mapController,
+                gesturesEnabled: !_isFormHovered,
                 initialLatitude: widget.initialLatitude,
                 initialLongitude: widget.initialLongitude,
               ),
@@ -94,45 +101,49 @@ class _LandmarkFormState extends State<LandmarkForm> {
               left: 8,
               right: 8,
               bottom: 8,
-              child: Material(
-                elevation: 8,
-                borderRadius: BorderRadius.circular(12),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  curve: Curves.easeInOut,
-                  height: _isCollapsed ? _collapsedHeight : _expandedHeight,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      /*--------------------------------------------------+
+              child: MouseRegion(
+                onEnter: (_) => _setFormHovered(true),
+                onExit: (_) => _setFormHovered(false),
+                child: Material(
+                  elevation: 8,
+                  borderRadius: BorderRadius.circular(12),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 150),
+                    curve: Curves.easeInOut,
+                    height: _isCollapsed ? _collapsedHeight : _expandedHeight,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        /*--------------------------------------------------+
                       | Row con i pulsanti                                |
                       +--------------------------------------------------*/
-                      ActionsRowForm(
-                        collapsed: _isCollapsed,
-                        onOpenClosePressed: _toggleCollapse,
-                        onMyLocationPressed: _onMyLocationPressed,
-                      ),
-                      /*--------------------------------------------------+
+                        ActionsRowForm(
+                          collapsed: _isCollapsed,
+                          onOpenClosePressed: _toggleCollapse,
+                          onMyLocationPressed: _onMyLocationPressed,
+                        ),
+                        /*--------------------------------------------------+
                       | Form                                              |
                       +--------------------------------------------------*/
-                      FormBox(
-                        collapsed: _isCollapsed,
-                        latitude: _selectedLat,
-                        longitude: _selectedLon,
-                        placeId: widget.placeId,
-                        initialName: widget.initialName,
-                        initialDescription: widget.initialDescription,
-                        initialSet: widget.initialSet,
-                      ),
-                    ],
+                        FormBox(
+                          collapsed: _isCollapsed,
+                          latitude: _selectedLat,
+                          longitude: _selectedLon,
+                          placeId: widget.placeId,
+                          initialName: widget.initialName,
+                          initialDescription: widget.initialDescription,
+                          initialSet: widget.initialSet,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

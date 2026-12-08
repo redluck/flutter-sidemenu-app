@@ -23,12 +23,14 @@ class HomeMap extends StatefulWidget {
   final ValueNotifier<String> selectedPlaceIdNotifier;
   final String? selectedSet;
   final LatLng? initialCenter;
+  final bool gesturesEnabled;
 
   const HomeMap({
     super.key,
     required this.controller,
     required this.onMarkerTap,
     required this.selectedPlaceIdNotifier,
+    this.gesturesEnabled = true,
     this.selectedSet,
     this.initialCenter,
   });
@@ -275,6 +277,10 @@ class _HomeMapState extends State<HomeMap> {
                         zoom: 11,
                       ),
                       styleString: styleSnapshot.data!,
+                      scrollGesturesEnabled: widget.gesturesEnabled,
+                      zoomGesturesEnabled: widget.gesturesEnabled,
+                      rotateGesturesEnabled: widget.gesturesEnabled,
+                      tiltGesturesEnabled: widget.gesturesEnabled,
                       onMapCreated: _onMapCreated,
                       onStyleLoadedCallback: _onStyleLoaded,
                     );
