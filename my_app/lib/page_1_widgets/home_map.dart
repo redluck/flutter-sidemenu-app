@@ -24,6 +24,7 @@ class HomeMap extends StatefulWidget {
   final String? selectedSet;
   final LatLng? initialCenter;
   final bool gesturesEnabled;
+  final double bottomPadding;
 
   const HomeMap({
     super.key,
@@ -31,6 +32,7 @@ class HomeMap extends StatefulWidget {
     required this.onMarkerTap,
     required this.selectedPlaceIdNotifier,
     this.gesturesEnabled = true,
+    this.bottomPadding = 0,
     this.selectedSet,
     this.initialCenter,
   });
@@ -57,9 +59,19 @@ class _HomeMapState extends State<HomeMap> {
   @override
   void didUpdateWidget(covariant HomeMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.bottomPadding != oldWidget.bottomPadding && _styleLoaded) {
+      _updateMapPadding();
+    }
     if (widget.initialCenter != oldWidget.initialCenter &&
         widget.initialCenter != null) {
       _moveToCenter(widget.initialCenter!, 11);
+    }
+  }
+
+  void _updateMapPadding() {
+    final controller = _mapController;
+    if (controller != null) {
+      unawaited(controller.setPadding(bottom: widget.bottomPadding));
     }
   }
 
@@ -73,12 +85,7 @@ class _HomeMapState extends State<HomeMap> {
   }
 
   void _moveTo(double lat, double lon) {
-    double offsetKm = 0.4; // Km verso nord per centrare sopra la lista
-    const kmPerDegree =
-        111.0; // Costante: 1 grado di latitudine = 111 km sulla superficie terrestre
-    final shiftedLat = lat - (offsetKm / kmPerDegree);
-    final point = LatLng(shiftedLat, lon);
-    _moveToCenter(point, 16.0);
+    _moveToCenter(LatLng(lat, lon), 16.0);
   }
 
   void _onMapCreated(maplibre.MapLibreMapController controller) {
@@ -88,6 +95,7 @@ class _HomeMapState extends State<HomeMap> {
 
   void _onStyleLoaded() {
     if (mounted) setState(() => _styleLoaded = true);
+    _updateMapPadding();
   }
 
   void _onCircleTapped(maplibre.Circle circle) {
