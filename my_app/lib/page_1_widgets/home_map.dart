@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
 import 'package:my_app/firestore_service.dart';
+import 'package:my_app/maptiler_style.dart';
 
 class HomeMap extends StatefulWidget {
   final HomeMapController controller;
@@ -35,9 +38,12 @@ class HomeMap extends StatefulWidget {
 }
 
 class _HomeMapState extends State<HomeMap> {
-  final MapController _mapController = MapController();
+  late final Future<String> _mapStyle = loadMapTilerStyle();
+  maplibre.MapLibreMapController? _mapController;
   LatLng? _currentLocation;
   bool _isLoadingLocation = false;
+  bool _styleLoaded = false;
+  int _markerRevision = 0;
 
   @override
   void initState() {
@@ -49,9 +55,19 @@ class _HomeMapState extends State<HomeMap> {
   @override
   void didUpdateWidget(covariant HomeMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.initialCenter != oldWidget.initialCenter && widget.initialCenter != null) {
-      _mapController.move(widget.initialCenter!, 11);
+    if (widget.initialCenter != oldWidget.initialCenter &&
+        widget.initialCenter != null) {
+      _moveToCenter(widget.initialCenter!, 11);
     }
+  }
+
+  void _moveToCenter(LatLng center, double zoom) {
+    _mapController?.animateCamera(
+      maplibre.CameraUpdate.newLatLngZoom(
+        maplibre.LatLng(center.latitude, center.longitude),
+        zoom,
+      ),
+    );
   }
 
   void _moveTo(double lat, double lon) {
@@ -60,7 +76,93 @@ class _HomeMapState extends State<HomeMap> {
         111.0; // Costante: 1 grado di latitudine = 111 km sulla superficie terrestre
     final shiftedLat = lat - (offsetKm / kmPerDegree);
     final point = LatLng(shiftedLat, lon);
-    _mapController.move(point, 16.0);
+    _moveToCenter(point, 16.0);
+  }
+
+  void _onMapCreated(maplibre.MapLibreMapController controller) {
+    _mapController = controller;
+    controller.onCircleTapped.add(_onCircleTapped);
+  }
+
+  void _onStyleLoaded() {
+    if (mounted) setState(() => _styleLoaded = true);
+  }
+
+  void _onCircleTapped(maplibre.Circle circle) {
+    final data = circle.data;
+    if (data == null || data['type'] != 'place') return;
+
+    widget.onMarkerTap(
+      data['id'] as String,
+      data['name'] as String,
+      data['description'] as String,
+      data['set'] as String,
+      (data['latitude'] as num).toDouble(),
+      (data['longitude'] as num).toDouble(),
+    );
+  }
+
+  void _scheduleMarkerSync(List<_PlaceMarker> places, String selectedId) {
+    final revision = ++_markerRevision;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_styleLoaded || _mapController == null) return;
+      unawaited(_syncMarkers(places, selectedId, revision));
+    });
+  }
+
+  Future<void> _syncMarkers(
+    List<_PlaceMarker> places,
+    String selectedId,
+    int revision,
+  ) async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded) return;
+
+    await controller.clearCircles();
+    if (!mounted || revision != _markerRevision) return;
+
+    final options = <maplibre.CircleOptions>[];
+    final data = <Map<String, dynamic>>[];
+    for (final place in places) {
+      options.add(
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(place.latitude, place.longitude),
+          circleRadius: 9,
+          circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 1,
+        ),
+      );
+      data.add({
+        'type': 'place',
+        'id': place.id,
+        'name': place.name,
+        'description': place.description,
+        'set': place.set,
+        'latitude': place.latitude,
+        'longitude': place.longitude,
+      });
+    }
+
+    if (_currentLocation != null) {
+      options.add(
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(
+            _currentLocation!.latitude,
+            _currentLocation!.longitude,
+          ),
+          circleRadius: 13,
+          circleColor: '#1976D2',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 2,
+        ),
+      );
+      data.add({'type': 'currentLocation'});
+    }
+
+    if (options.isNotEmpty && mounted && revision == _markerRevision) {
+      await controller.addCircles(options, data);
+    }
   }
 
   Future<void> _centerOnCurrentLocation() async {
@@ -130,68 +232,53 @@ class _HomeMapState extends State<HomeMap> {
               return const Center(child: CircularProgressIndicator());
             }
 
+            final places = snapshot.data!.docs.map((doc) {
+              final data = doc.data() as Map<String, dynamic>;
+              return _PlaceMarker(
+                id: doc.id,
+                name: data['name'] as String,
+                description: (data['description'] as String?) ?? '',
+                set: (data['set'] as String?) ?? '',
+                latitude: (data['latitude'] as num).toDouble(),
+                longitude: (data['longitude'] as num).toDouble(),
+              );
+            }).toList();
+
             return ValueListenableBuilder<String>(
               valueListenable: widget.selectedPlaceIdNotifier,
               builder: (context, selectedId, _) {
-                final markers = snapshot.data!.docs.map((doc) {
-                  final data = doc.data() as Map<String, dynamic>;
-                  final isSelected = doc.id == selectedId;
+                _scheduleMarkerSync(places, selectedId);
+                return FutureBuilder<String>(
+                  future: _mapStyle,
+                  builder: (context, styleSnapshot) {
+                    if (styleSnapshot.hasError) {
+                      return Center(
+                        child: Text(
+                          'Errore nel caricamento della mappa: '
+                          '${styleSnapshot.error}',
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+                    }
+                    if (!styleSnapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
 
-                  return Marker(
-                    point: LatLng(data['latitude'], data['longitude']),
-                    width: 40,
-                    height: 40,
-                    child: GestureDetector(
-                      onTap: () => widget.onMarkerTap(
-                        doc.id,
-                        data['name'],
-                        data['description'],
-                        data['set'] ?? '',
-                        data['latitude'],
-                        data['longitude'],
+                    return maplibre.MapLibreMap(
+                      initialCameraPosition: maplibre.CameraPosition(
+                        target: maplibre.LatLng(
+                          (widget.initialCenter ?? LatLng(41.8000, 12.4964))
+                              .latitude,
+                          (widget.initialCenter ?? LatLng(41.8000, 12.4964))
+                              .longitude,
+                        ),
+                        zoom: 11,
                       ),
-                      child: Icon(
-                        Icons.circle,
-                        color: isSelected ? Colors.green : Colors.red,
-                        size: 20,
-                      ),
-                    ),
-                  );
-                }).toList();
-
-                // Aggiungere il marker della posizione corrente se disponibile
-                if (_currentLocation != null) {
-                  markers.add(
-                    Marker(
-                      point: _currentLocation!,
-                      width: 40,
-                      height: 40,
-                      child: Icon(
-                        Icons.adjust,
-                        color: Colors.blue[700],
-                        size: 40,
-                      ),
-                    ),
-                  );
-                }
-
-                /*--------------------------------------------------+
-                | Mappa                                             |
-                +--------------------------------------------------*/
-                return FlutterMap(
-                  mapController: _mapController,
-                  options: MapOptions(
-                    initialCenter: widget.initialCenter ?? LatLng(41.8000, 12.4964),
-                    initialZoom: 11,
-                  ),
-                  children: [
-                    TileLayer(
-                      urlTemplate:
-                          "https://api.maptiler.com/maps/streets-v4/{z}/{x}/{y}.png?key=k8cZ1Gqxm0TUPe6i10L8",
-                      subdomains: ['a', 'b', 'c'],
-                    ),
-                    MarkerLayer(markers: markers),
-                  ],
+                      styleString: styleSnapshot.data!,
+                      onMapCreated: _onMapCreated,
+                      onStyleLoadedCallback: _onStyleLoaded,
+                    );
+                  },
                 );
               },
             );
@@ -221,19 +308,6 @@ class _HomeMapState extends State<HomeMap> {
               ],
             ),
           ),
-        // Attribuzione mappa
-        Positioned(
-          top: 0,
-          left: 0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            color: Colors.white.withValues(alpha: 0.8),
-            child: const Text(
-              '© MapTiler © OpenStreetMap contributors',
-              style: TextStyle(fontSize: 12, color: Colors.black),
-            ),
-          ),
-        ),
         // Messaggio di istruzione
         Positioned(
           top: 24,
@@ -257,6 +331,24 @@ class _HomeMapState extends State<HomeMap> {
       ],
     );
   }
+}
+
+class _PlaceMarker {
+  const _PlaceMarker({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.set,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final String id;
+  final String name;
+  final String description;
+  final String set;
+  final double latitude;
+  final double longitude;
 }
 
 /*====================================================================================================+

@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
+import 'package:my_app/maptiler_style.dart';
 
 class FormMap extends StatefulWidget {
   final FormMapController controller;
@@ -22,25 +25,34 @@ class FormMap extends StatefulWidget {
 }
 
 class _FormMapState extends State<FormMap> {
-  final MapController _mapController = MapController();
+  late final Future<String> _mapStyle = loadMapTilerStyle();
+  maplibre.MapLibreMapController? _mapController;
   LatLng? _currentLocation;
   LatLng? _tappedLocation;
   bool _isLoadingLocation = false;
+  bool _styleLoaded = false;
+  int _markerRevision = 0;
 
   @override
   void initState() {
     super.initState();
     widget.controller.bind(_moveTo);
     widget.controller.bindCurrentLocation(_centerOnCurrentLocation);
-    
+
     // Se ci sono coordinate iniziali, imposta il marker
     if (widget.initialLatitude != null && widget.initialLongitude != null) {
-      _tappedLocation = LatLng(widget.initialLatitude!, widget.initialLongitude!);
-      
+      _tappedLocation = LatLng(
+        widget.initialLatitude!,
+        widget.initialLongitude!,
+      );
+
       // Chiama onPositionSet dopo che il build è completato per evitare setState durante il build
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
-          widget.onPositionSet(widget.initialLatitude!, widget.initialLongitude!);
+          widget.onPositionSet(
+            widget.initialLatitude!,
+            widget.initialLongitude!,
+          );
         }
       });
     }
@@ -52,7 +64,46 @@ class _FormMapState extends State<FormMap> {
         111.0; // Costante: 1 grado di latitudine = 111 km sulla superficie terrestre
     final shiftedLat = lat - (offsetKm / kmPerDegree);
     final point = LatLng(shiftedLat, lon);
-    _mapController.move(point, 16.0);
+    _mapController?.animateCamera(
+      maplibre.CameraUpdate.newLatLngZoom(
+        maplibre.LatLng(point.latitude, point.longitude),
+        16,
+      ),
+    );
+  }
+
+  void _onStyleLoaded() {
+    if (mounted) setState(() => _styleLoaded = true);
+    _scheduleMarkerSync();
+  }
+
+  void _scheduleMarkerSync() {
+    final revision = ++_markerRevision;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_styleLoaded || _mapController == null) return;
+      unawaited(_syncMarker(revision));
+    });
+  }
+
+  Future<void> _syncMarker(int revision) async {
+    final controller = _mapController;
+    if (controller == null || !_styleLoaded) return;
+
+    await controller.clearCircles();
+    if (!mounted || revision != _markerRevision) return;
+
+    final point = _tappedLocation ?? _currentLocation;
+    if (point == null) return;
+
+    await controller.addCircle(
+      maplibre.CircleOptions(
+        geometry: maplibre.LatLng(point.latitude, point.longitude),
+        circleRadius: 10,
+        circleColor: _tappedLocation != null ? '#F44336' : '#1976D2',
+        circleStrokeColor: '#FFFFFF',
+        circleStrokeWidth: 2,
+      ),
+    );
   }
 
   Future<void> _centerOnCurrentLocation() async {
@@ -90,6 +141,7 @@ class _FormMapState extends State<FormMap> {
         _tappedLocation = null; // Reset il marker del tap
         _isLoadingLocation = false;
       });
+      _scheduleMarkerSync();
 
       widget.onPositionSet(position.latitude, position.longitude);
 
@@ -121,57 +173,56 @@ class _FormMapState extends State<FormMap> {
     } else {
       initialCenter = LatLng(41.9028, 12.4964); // Default: Roma
     }
-    
+
     return Stack(
       children: [
         /*--------------------------------------------------+
         | Mappa                                             |
         +--------------------------------------------------*/
-        FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: initialCenter,
-            initialZoom: 16,
-            // Rimosso il delay per il tap
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.all & ~InteractiveFlag.doubleTapZoom,
-            ),
-            onTap: (tapPosition, point) {
-              setState(() {
-                _tappedLocation = point;
-              });
-              widget.onPositionSet(point.latitude, point.longitude);
-            },
-          ),
-          children: [
-            TileLayer(
-              urlTemplate:
-                  "https://api.maptiler.com/maps/streets-v4/{z}/{x}/{y}.png?key=k8cZ1Gqxm0TUPe6i10L8",
-              subdomains: ['a', 'b', 'c'],
-            ),
-            MarkerLayer(
-              markers: [
-                if (_tappedLocation != null)
-                  Marker(
-                    point: _tappedLocation!,
-                    width: 40,
-                    height: 40,
-                    child: Icon(Icons.circle, color: Colors.red, size: 20),
-                  )
-                else if (_currentLocation != null)
-                  Marker(
-                    point: _currentLocation!,
-                    width: 40,
-                    height: 40,
-                    child: Icon(
-                      Icons.adjust,
-                      color: Colors.blue[700],
-                      size: 40,
-                    ),
-                  ),
+        FutureBuilder<String>(
+          future: _mapStyle,
+          builder: (context, styleSnapshot) {
+            if (styleSnapshot.hasError) {
+              return Center(
+                child: Text(
+                  'Errore nel caricamento della mappa: '
+                  '${styleSnapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
+              );
+            }
+            if (!styleSnapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+
+            return maplibre.MapLibreMap(
+              initialCameraPosition: maplibre.CameraPosition(
+                target: maplibre.LatLng(
+                  initialCenter.latitude,
+                  initialCenter.longitude,
+                ),
+                zoom: 16,
+              ),
+              styleString: styleSnapshot.data!,
+              onMapCreated: (controller) => _mapController = controller,
+              onStyleLoadedCallback: _onStyleLoaded,
+              onMapClick: (point, coordinates) {
+                final tapped = LatLng(
+                  coordinates.latitude,
+                  coordinates.longitude,
+                );
+                setState(() => _tappedLocation = tapped);
+                _scheduleMarkerSync();
+                widget.onPositionSet(tapped.latitude, tapped.longitude);
+              },
+              doubleClickZoomEnabled: false,
+              annotationConsumeTapEvents: const [
+                maplibre.AnnotationType.symbol,
+                maplibre.AnnotationType.fill,
+                maplibre.AnnotationType.line,
               ],
-            ),
-          ],
+            );
+          },
         ),
         /*--------------------------------------------------+
         | Loader di caricamento della posizione             |
@@ -199,19 +250,6 @@ class _FormMapState extends State<FormMap> {
               ],
             ),
           ),
-        // Attribuzione mappa
-        Positioned(
-          top: 0,
-          left: 0,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            color: Colors.white.withValues(alpha: 0.8),
-            child: const Text(
-              '© MapTiler © OpenStreetMap contributors',
-              style: TextStyle(fontSize: 12, color: Colors.black),
-            ),
-          ),
-        ),
         // Messaggio di istruzione
         Positioned(
           top: 24,
