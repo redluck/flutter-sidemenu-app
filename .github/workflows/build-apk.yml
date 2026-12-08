@@ -21,7 +21,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       # ✅ Step 2: Installa Flutter (versione compatibile con Dart 3.9)
       - name: Setup Flutter
