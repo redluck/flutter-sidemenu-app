@@ -28,7 +28,6 @@ Future<String> loadMapTilerStyle() async {
       continue;
     }
 
-    layout['text-rotation-alignment'] = 'viewport-glyph';
     if (layout.containsKey('text-size')) {
       layout['text-size'] = _enlargeTextSize(layout['text-size']);
     }
