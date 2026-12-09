@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
@@ -8,7 +9,9 @@ import 'page_1_widgets/page_1.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  maplibre.MapLibreMap.useHybridComposition = true;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    maplibre.MapLibreMap.useHybridComposition = true;
+  }
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const MyApp());
 }

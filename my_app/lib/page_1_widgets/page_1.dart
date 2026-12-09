@@ -106,8 +106,7 @@ class _Page1State extends State<Page1> {
                 onMarkerTap: _onMarkerTap,
                 controller: _mapController,
                 gesturesEnabled: !_isListHovered,
-                bottomPadding:
-                    (_isCollapsed ? _collapsedHeight : _expandedHeight) + 8,
+                bottomPadding: _expandedHeight + 8,
                 selectedPlaceIdNotifier: _selectedIdNotifier,
                 selectedSet: widget.filterBySet,
                 initialCenter: widget.initialLatitude != null && widget.initialLongitude != null
