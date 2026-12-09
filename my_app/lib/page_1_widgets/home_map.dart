@@ -43,15 +43,19 @@ class HomeMap extends StatefulWidget {
 
 class _HomeMapState extends State<HomeMap> {
   late final Future<String> _mapStyle = loadMapTilerStyle();
+  late Stream<QuerySnapshot> _placesStream;
   maplibre.MapLibreMapController? _mapController;
   LatLng? _currentLocation;
   bool _isLoadingLocation = false;
   bool _styleLoaded = false;
   int _markerRevision = 0;
+  List<_PlaceMarker>? _lastScheduledPlaces;
+  String? _lastScheduledSelectedId;
 
   @override
   void initState() {
     super.initState();
+    _placesStream = _createPlacesStream();
     widget.controller.bind(_moveTo);
     widget.controller.bindCurrentLocation(_centerOnCurrentLocation);
   }
@@ -59,6 +63,9 @@ class _HomeMapState extends State<HomeMap> {
   @override
   void didUpdateWidget(covariant HomeMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.selectedSet != oldWidget.selectedSet) {
+      _placesStream = _createPlacesStream();
+    }
     if (widget.bottomPadding != oldWidget.bottomPadding && _styleLoaded) {
       _updateMapPadding();
     }
@@ -66,6 +73,10 @@ class _HomeMapState extends State<HomeMap> {
         widget.initialCenter != null) {
       _moveToCenter(widget.initialCenter!, 11);
     }
+  }
+
+  Stream<QuerySnapshot> _createPlacesStream() {
+    return FirestoreService().getPlaces(widget.selectedSet);
   }
 
   void _updateMapPadding() {
@@ -94,7 +105,10 @@ class _HomeMapState extends State<HomeMap> {
   }
 
   void _onStyleLoaded() {
-    if (mounted) setState(() => _styleLoaded = true);
+    if (!mounted) return;
+    _lastScheduledPlaces = null;
+    _lastScheduledSelectedId = null;
+    setState(() => _styleLoaded = true);
     _updateMapPadding();
   }
 
@@ -113,11 +127,39 @@ class _HomeMapState extends State<HomeMap> {
   }
 
   void _scheduleMarkerSync(List<_PlaceMarker> places, String selectedId) {
+    if (_lastScheduledSelectedId == selectedId &&
+        _samePlaceMarkers(_lastScheduledPlaces, places)) {
+      return;
+    }
+
+    _lastScheduledPlaces = List<_PlaceMarker>.unmodifiable(places);
+    _lastScheduledSelectedId = selectedId;
     final revision = ++_markerRevision;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_styleLoaded || _mapController == null) return;
       unawaited(_syncMarkers(places, selectedId, revision));
     });
+  }
+
+  bool _samePlaceMarkers(
+    List<_PlaceMarker>? previous,
+    List<_PlaceMarker> current,
+  ) {
+    if (previous == null || previous.length != current.length) return false;
+
+    for (var index = 0; index < previous.length; index++) {
+      final oldPlace = previous[index];
+      final newPlace = current[index];
+      if (oldPlace.id != newPlace.id ||
+          oldPlace.name != newPlace.name ||
+          oldPlace.description != newPlace.description ||
+          oldPlace.set != newPlace.set ||
+          oldPlace.latitude != newPlace.latitude ||
+          oldPlace.longitude != newPlace.longitude) {
+        return false;
+      }
+    }
+    return true;
   }
 
   Future<void> _syncMarkers(
@@ -234,9 +276,7 @@ class _HomeMapState extends State<HomeMap> {
     return Stack(
       children: [
         StreamBuilder<QuerySnapshot>(
-          stream: widget.selectedSet != null
-              ? FirestoreService().getPlaces(widget.selectedSet!)
-              : FirestoreService().getPlaces(null),
+          stream: _placesStream,
           builder: (context, snapshot) {
             if (!snapshot.hasData) {
               return const Center(child: CircularProgressIndicator());
