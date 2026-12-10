@@ -75,7 +75,6 @@ class _Page1State extends State<Page1> {
   ) {
     setState(() {
       _selectedId = id;
-      _selectedIdNotifier.value = id;
       _selectedTitle = name;
       _selectedDescription = description;
       _selectedSet = set;
@@ -83,6 +82,13 @@ class _Page1State extends State<Page1> {
       _selectedLongitude = longitude;
       _isCollapsed = false;
       _markerTapped = true;
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (_selectedIdNotifier.value != id) {
+        _selectedIdNotifier.value = id;
+      }
     });
   }
 
