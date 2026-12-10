@@ -257,11 +257,10 @@ class _MapSearchBoxState extends State<MapSearchBox> {
                             child: Semantics(
                               button: true,
                               label: result.placeName,
-                              child: Listener(
-                                behavior: HitTestBehavior.opaque,
-                                onPointerDown: (_) => _select(result),
-                                child: Material(
-                                  color: Colors.white,
+                              child: Material(
+                                color: Colors.white,
+                                child: InkWell(
+                                  onTap: () => _select(result),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 16,
