@@ -55,6 +55,10 @@ class _HomeMapState extends State<HomeMap> {
   LatLng? _lastScheduledCurrentLocation;
   LatLng? _searchResultLocation;
   LatLng? _lastScheduledSearchLocation;
+  final Map<String, maplibre.Circle> _placeCircles = {};
+  final List<maplibre.Circle> _searchResultCircles = [];
+  final List<maplibre.Circle> _currentLocationCircles = [];
+  String? _syncedSelectedPlaceId;
 
   @override
   void initState() {
@@ -122,6 +126,10 @@ class _HomeMapState extends State<HomeMap> {
     _lastScheduledSelectedId = null;
     _lastScheduledCurrentLocation = null;
     _lastScheduledSearchLocation = null;
+    _placeCircles.clear();
+    _searchResultCircles.clear();
+    _currentLocationCircles.clear();
+    _syncedSelectedPlaceId = null;
     setState(() => _styleLoaded = true);
     _updateMapPadding();
   }
@@ -138,6 +146,41 @@ class _HomeMapState extends State<HomeMap> {
       (data['latitude'] as num).toDouble(),
       (data['longitude'] as num).toDouble(),
     );
+  }
+
+  Future<void> _onMapClick(
+    math.Point<double> point,
+    maplibre.LatLng coordinates,
+  ) async {
+    final places = _lastScheduledPlaces;
+    final controller = _mapController;
+    if (places == null || places.isEmpty || controller == null) return;
+
+    _PlaceMarker? nearest;
+    double nearestDistance = 24 * 24;
+    for (final place in places) {
+      final screenPoint = await controller.toScreenLocation(
+        maplibre.LatLng(place.latitude, place.longitude),
+      );
+      final dx = screenPoint.x - point.x;
+      final dy = screenPoint.y - point.y;
+      final distance = dx * dx + dy * dy;
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = place;
+      }
+    }
+
+    if (nearest != null) {
+      widget.onMarkerTap(
+        nearest.id,
+        nearest.name,
+        nearest.description,
+        nearest.set,
+        nearest.latitude,
+        nearest.longitude,
+      );
+    }
   }
 
   void _scheduleMarkerSync(List<_PlaceMarker> places, String selectedId) {
@@ -196,101 +239,149 @@ class _HomeMapState extends State<HomeMap> {
     final controller = _mapController;
     if (controller == null || !_styleLoaded) return;
 
-    await controller.clearCircles();
-    if (!mounted || revision != _markerRevision) return;
+    final placeIds = places.map((place) => place.id).toSet();
+    final removedPlaceCircles = _placeCircles.entries
+        .where((entry) => !placeIds.contains(entry.key))
+        .map((entry) => entry.value)
+        .toList();
+    if (removedPlaceCircles.isNotEmpty) {
+      await controller.removeCircles(removedPlaceCircles);
+      if (!mounted || revision != _markerRevision) return;
+      for (final circle in removedPlaceCircles) {
+        _placeCircles.removeWhere((id, value) => value == circle);
+      }
+    }
 
-    final options = <maplibre.CircleOptions>[];
-    final data = <Map<String, dynamic>>[];
+    final missingPlaces = <_PlaceMarker>[];
     for (final place in places) {
-      options.add(
-        maplibre.CircleOptions(
-          geometry: maplibre.LatLng(place.latitude, place.longitude),
-          circleRadius: 9,
-          circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
-          circleStrokeColor: '#FFFFFF',
-          circleStrokeWidth: 1,
-        ),
+      final circle = _placeCircles[place.id];
+      if (circle != null) {
+        if (place.id == selectedId || place.id == _syncedSelectedPlaceId) {
+          await controller.updateCircle(
+            circle,
+            maplibre.CircleOptions(
+              circleRadius: 9,
+              circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
+              circleStrokeColor: '#FFFFFF',
+              circleStrokeWidth: 1,
+            ),
+          );
+          if (!mounted || revision != _markerRevision) return;
+        }
+      } else {
+        missingPlaces.add(place);
+      }
+    }
+    _syncedSelectedPlaceId = selectedId;
+
+    if (missingPlaces.isNotEmpty) {
+      final circles = await controller.addCircles(
+        missingPlaces.map((place) {
+          return maplibre.CircleOptions(
+            geometry: maplibre.LatLng(place.latitude, place.longitude),
+            circleRadius: 9,
+            circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
+            circleStrokeColor: '#FFFFFF',
+            circleStrokeWidth: 1,
+          );
+        }).toList(),
+        missingPlaces.map((place) {
+          return {
+            'type': 'place',
+            'id': place.id,
+            'name': place.name,
+            'description': place.description,
+            'set': place.set,
+            'latitude': place.latitude,
+            'longitude': place.longitude,
+          };
+        }).toList(),
       );
-      data.add({
-        'type': 'place',
-        'id': place.id,
-        'name': place.name,
-        'description': place.description,
-        'set': place.set,
-        'latitude': place.latitude,
-        'longitude': place.longitude,
-      });
+      if (!mounted || revision != _markerRevision) return;
+      for (var index = 0; index < missingPlaces.length; index++) {
+        _placeCircles[missingPlaces[index].id] = circles[index];
+      }
     }
 
+    if (_searchResultCircles.isNotEmpty) {
+      await controller.removeCircles(_searchResultCircles);
+      _searchResultCircles.clear();
+    }
     if (_searchResultLocation != null) {
-      options.addAll([
-        maplibre.CircleOptions(
-          geometry: maplibre.LatLng(
-            _searchResultLocation!.latitude,
-            _searchResultLocation!.longitude,
+      final circles = await controller.addCircles(
+        [
+          maplibre.CircleOptions(
+            geometry: maplibre.LatLng(
+              _searchResultLocation!.latitude,
+              _searchResultLocation!.longitude,
+            ),
+            circleRadius: 18,
+            circleColor: '#F44336',
+            circleOpacity: 0.12,
           ),
-          circleRadius: 18,
-          circleColor: '#F44336',
-          circleOpacity: 0.12,
-        ),
-        maplibre.CircleOptions(
-          geometry: maplibre.LatLng(
-            _searchResultLocation!.latitude,
-            _searchResultLocation!.longitude,
+          maplibre.CircleOptions(
+            geometry: maplibre.LatLng(
+              _searchResultLocation!.latitude,
+              _searchResultLocation!.longitude,
+            ),
+            circleRadius: 9,
+            circleColor: '#F44336',
+            circleStrokeColor: '#FFFFFF',
+            circleStrokeWidth: 3,
           ),
-          circleRadius: 9,
-          circleColor: '#F44336',
-          circleStrokeColor: '#FFFFFF',
-          circleStrokeWidth: 3,
-        ),
-      ]);
-      data.addAll([
-        {'type': 'searchResult'},
-        {'type': 'searchResult'},
-      ]);
+        ],
+        const [
+          {'type': 'searchResult'},
+          {'type': 'searchResult'},
+        ],
+      );
+      _searchResultCircles.addAll(circles);
     }
 
+    if (_currentLocationCircles.isNotEmpty) {
+      await controller.removeCircles(_currentLocationCircles);
+      _currentLocationCircles.clear();
+    }
     if (_currentLocation != null) {
-      options.addAll([
-        maplibre.CircleOptions(
-          geometry: maplibre.LatLng(
-            _currentLocation!.latitude,
-            _currentLocation!.longitude,
+      final circles = await controller.addCircles(
+        [
+          maplibre.CircleOptions(
+            geometry: maplibre.LatLng(
+              _currentLocation!.latitude,
+              _currentLocation!.longitude,
+            ),
+            circleRadius: 18,
+            circleColor: '#1976D2',
+            circleOpacity: 0.15,
           ),
-          circleRadius: 18,
-          circleColor: '#1976D2',
-          circleOpacity: 0.15,
-        ),
-        maplibre.CircleOptions(
-          geometry: maplibre.LatLng(
-            _currentLocation!.latitude,
-            _currentLocation!.longitude,
+          maplibre.CircleOptions(
+            geometry: maplibre.LatLng(
+              _currentLocation!.latitude,
+              _currentLocation!.longitude,
+            ),
+            circleRadius: 10,
+            circleColor: '#FFFFFF',
+            circleStrokeColor: '#1976D2',
+            circleStrokeWidth: 2,
           ),
-          circleRadius: 10,
-          circleColor: '#FFFFFF',
-          circleStrokeColor: '#1976D2',
-          circleStrokeWidth: 2,
-        ),
-        maplibre.CircleOptions(
-          geometry: maplibre.LatLng(
-            _currentLocation!.latitude,
-            _currentLocation!.longitude,
+          maplibre.CircleOptions(
+            geometry: maplibre.LatLng(
+              _currentLocation!.latitude,
+              _currentLocation!.longitude,
+            ),
+            circleRadius: 6,
+            circleColor: '#1976D2',
+            circleStrokeColor: '#FFFFFF',
+            circleStrokeWidth: 1,
           ),
-          circleRadius: 6,
-          circleColor: '#1976D2',
-          circleStrokeColor: '#FFFFFF',
-          circleStrokeWidth: 1,
-        ),
-      ]);
-      data.addAll([
-        {'type': 'currentLocation'},
-        {'type': 'currentLocation'},
-        {'type': 'currentLocation'},
-      ]);
-    }
-
-    if (options.isNotEmpty && mounted && revision == _markerRevision) {
-      await controller.addCircles(options, data);
+        ],
+        const [
+          {'type': 'currentLocation'},
+          {'type': 'currentLocation'},
+          {'type': 'currentLocation'},
+        ],
+      );
+      _currentLocationCircles.addAll(circles);
     }
   }
 
@@ -411,6 +502,11 @@ class _HomeMapState extends State<HomeMap> {
                       tiltGesturesEnabled: widget.gesturesEnabled,
                       onMapCreated: _onMapCreated,
                       onStyleLoadedCallback: _onStyleLoaded,
+                      onMapClick: _onMapClick,
+                      featureTapsTriggersMapClick: true,
+                      annotationConsumeTapEvents: const [
+                        maplibre.AnnotationType.circle,
+                      ],
                     );
                   },
                 );
