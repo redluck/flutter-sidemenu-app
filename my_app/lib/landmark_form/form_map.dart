@@ -13,7 +13,6 @@ class FormMap extends StatefulWidget {
   final double? initialLatitude;
   final double? initialLongitude;
   final bool gesturesEnabled;
-  final double bottomPadding;
 
   const FormMap({
     super.key,
@@ -22,7 +21,6 @@ class FormMap extends StatefulWidget {
     this.gesturesEnabled = true,
     this.initialLatitude,
     this.initialLongitude,
-    this.bottomPadding = 448,
   });
 
   @override
@@ -64,14 +62,6 @@ class _FormMapState extends State<FormMap> {
     }
   }
 
-  @override
-  void didUpdateWidget(covariant FormMap oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.bottomPadding != oldWidget.bottomPadding && _styleLoaded) {
-      _updateMapPadding();
-    }
-  }
-
   void _moveTo(double lat, double lon) {
     _mapController?.animateCamera(
       maplibre.CameraUpdate.newLatLngZoom(maplibre.LatLng(lat, lon), 16),
@@ -90,15 +80,7 @@ class _FormMapState extends State<FormMap> {
 
   void _onStyleLoaded() {
     if (mounted) setState(() => _styleLoaded = true);
-    _updateMapPadding();
     _scheduleMarkerSync();
-  }
-
-  void _updateMapPadding() {
-    final controller = _mapController;
-    if (controller != null) {
-      unawaited(controller.setPadding(bottom: widget.bottomPadding));
-    }
   }
 
   void _scheduleMarkerSync() {
@@ -276,7 +258,6 @@ class _FormMapState extends State<FormMap> {
               tiltGesturesEnabled: widget.gesturesEnabled,
               onMapCreated: (controller) {
                 _mapController = controller;
-                _updateMapPadding();
               },
               onStyleLoadedCallback: _onStyleLoaded,
               onMapClick: (point, coordinates) {
