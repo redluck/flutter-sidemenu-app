@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
@@ -267,6 +268,8 @@ class _FormMapState extends State<FormMap> {
                 zoom: 16,
               ),
               styleString: styleSnapshot.data!,
+              compassViewPosition: maplibre.CompassViewPosition.topRight,
+              compassViewMargins: math.Point<double>(12, 76),
               scrollGesturesEnabled: widget.gesturesEnabled,
               zoomGesturesEnabled: widget.gesturesEnabled,
               rotateGesturesEnabled: widget.gesturesEnabled,

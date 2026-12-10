@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -401,6 +402,9 @@ class _HomeMapState extends State<HomeMap> {
                         zoom: 11,
                       ),
                       styleString: styleSnapshot.data!,
+                      compassViewPosition:
+                          maplibre.CompassViewPosition.topRight,
+                      compassViewMargins: math.Point<double>(12, 76),
                       scrollGesturesEnabled: widget.gesturesEnabled,
                       zoomGesturesEnabled: widget.gesturesEnabled,
                       rotateGesturesEnabled: widget.gesturesEnabled,
