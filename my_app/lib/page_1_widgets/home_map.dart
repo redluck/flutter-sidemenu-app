@@ -51,6 +51,7 @@ class _HomeMapState extends State<HomeMap> {
   int _markerRevision = 0;
   List<_PlaceMarker>? _lastScheduledPlaces;
   String? _lastScheduledSelectedId;
+  LatLng? _lastScheduledCurrentLocation;
 
   @override
   void initState() {
@@ -108,6 +109,7 @@ class _HomeMapState extends State<HomeMap> {
     if (!mounted) return;
     _lastScheduledPlaces = null;
     _lastScheduledSelectedId = null;
+    _lastScheduledCurrentLocation = null;
     setState(() => _styleLoaded = true);
     _updateMapPadding();
   }
@@ -128,17 +130,27 @@ class _HomeMapState extends State<HomeMap> {
 
   void _scheduleMarkerSync(List<_PlaceMarker> places, String selectedId) {
     if (_lastScheduledSelectedId == selectedId &&
-        _samePlaceMarkers(_lastScheduledPlaces, places)) {
+        _samePlaceMarkers(_lastScheduledPlaces, places) &&
+        _sameLocation(_lastScheduledCurrentLocation, _currentLocation)) {
       return;
     }
 
     _lastScheduledPlaces = List<_PlaceMarker>.unmodifiable(places);
     _lastScheduledSelectedId = selectedId;
+    _lastScheduledCurrentLocation = _currentLocation;
     final revision = ++_markerRevision;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_styleLoaded || _mapController == null) return;
       unawaited(_syncMarkers(places, selectedId, revision));
     });
+  }
+
+  bool _sameLocation(LatLng? previous, LatLng? current) {
+    if (previous == null || current == null) {
+      return previous == current;
+    }
+    return previous.latitude == current.latitude &&
+        previous.longitude == current.longitude;
   }
 
   bool _samePlaceMarkers(
@@ -197,19 +209,42 @@ class _HomeMapState extends State<HomeMap> {
     }
 
     if (_currentLocation != null) {
-      options.add(
+      options.addAll([
         maplibre.CircleOptions(
           geometry: maplibre.LatLng(
             _currentLocation!.latitude,
             _currentLocation!.longitude,
           ),
-          circleRadius: 13,
+          circleRadius: 18,
           circleColor: '#1976D2',
-          circleStrokeColor: '#FFFFFF',
+          circleOpacity: 0.15,
+        ),
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(
+            _currentLocation!.latitude,
+            _currentLocation!.longitude,
+          ),
+          circleRadius: 10,
+          circleColor: '#FFFFFF',
+          circleStrokeColor: '#1976D2',
           circleStrokeWidth: 2,
         ),
-      );
-      data.add({'type': 'currentLocation'});
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(
+            _currentLocation!.latitude,
+            _currentLocation!.longitude,
+          ),
+          circleRadius: 6,
+          circleColor: '#1976D2',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 1,
+        ),
+      ]);
+      data.addAll([
+        {'type': 'currentLocation'},
+        {'type': 'currentLocation'},
+        {'type': 'currentLocation'},
+      ]);
     }
 
     if (options.isNotEmpty && mounted && revision == _markerRevision) {

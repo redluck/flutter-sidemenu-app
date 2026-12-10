@@ -101,20 +101,52 @@ class _FormMapState extends State<FormMap> {
     final controller = _mapController;
     if (controller == null || !_styleLoaded) return;
 
+    final point = _tappedLocation ?? _currentLocation;
     await controller.clearCircles();
     if (!mounted || revision != _markerRevision) return;
-
-    final point = _tappedLocation ?? _currentLocation;
     if (point == null) return;
 
-    await controller.addCircle(
-      maplibre.CircleOptions(
-        geometry: maplibre.LatLng(point.latitude, point.longitude),
-        circleRadius: 10,
-        circleColor: _tappedLocation != null ? '#F44336' : '#1976D2',
-        circleStrokeColor: '#FFFFFF',
-        circleStrokeWidth: 2,
-      ),
+    if (_tappedLocation != null) {
+      await controller.addCircle(
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(point.latitude, point.longitude),
+          circleRadius: 10,
+          circleColor: '#F44336',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 2,
+        ),
+      );
+      return;
+    }
+
+    await controller.addCircles(
+      [
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(point.latitude, point.longitude),
+          circleRadius: 18,
+          circleColor: '#1976D2',
+          circleOpacity: 0.15,
+        ),
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(point.latitude, point.longitude),
+          circleRadius: 10,
+          circleColor: '#FFFFFF',
+          circleStrokeColor: '#1976D2',
+          circleStrokeWidth: 2,
+        ),
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(point.latitude, point.longitude),
+          circleRadius: 6,
+          circleColor: '#1976D2',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 1,
+        ),
+      ],
+      const [
+        {'type': 'currentLocation'},
+        {'type': 'currentLocation'},
+        {'type': 'currentLocation'},
+      ],
     );
   }
 
@@ -153,7 +185,9 @@ class _FormMapState extends State<FormMap> {
         _tappedLocation = null; // Reset il marker del tap
         _isLoadingLocation = false;
       });
-      _scheduleMarkerSync();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _scheduleMarkerSync();
+      });
 
       widget.onPositionSet(position.latitude, position.longitude);
 
@@ -214,7 +248,10 @@ class _FormMapState extends State<FormMap> {
               zoomGesturesEnabled: widget.gesturesEnabled,
               rotateGesturesEnabled: widget.gesturesEnabled,
               tiltGesturesEnabled: widget.gesturesEnabled,
-              onMapCreated: (controller) => _mapController = controller,
+              onMapCreated: (controller) {
+                _mapController = controller;
+                _updateMapPadding();
+              },
               onStyleLoadedCallback: _onStyleLoaded,
               onMapClick: (point, coordinates) {
                 final tapped = LatLng(
