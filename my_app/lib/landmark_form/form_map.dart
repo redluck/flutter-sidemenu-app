@@ -12,6 +12,7 @@ class FormMap extends StatefulWidget {
   final double? initialLatitude;
   final double? initialLongitude;
   final bool gesturesEnabled;
+  final double bottomPadding;
 
   const FormMap({
     super.key,
@@ -20,6 +21,7 @@ class FormMap extends StatefulWidget {
     this.gesturesEnabled = true,
     this.initialLatitude,
     this.initialLongitude,
+    this.bottomPadding = 448,
   });
 
   @override
@@ -60,23 +62,31 @@ class _FormMapState extends State<FormMap> {
     }
   }
 
+  @override
+  void didUpdateWidget(covariant FormMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.bottomPadding != oldWidget.bottomPadding && _styleLoaded) {
+      _updateMapPadding();
+    }
+  }
+
   void _moveTo(double lat, double lon) {
-    double offsetKm = 0.4; // Km verso nord per centrare sopra la lista
-    const kmPerDegree =
-        111.0; // Costante: 1 grado di latitudine = 111 km sulla superficie terrestre
-    final shiftedLat = lat - (offsetKm / kmPerDegree);
-    final point = LatLng(shiftedLat, lon);
     _mapController?.animateCamera(
-      maplibre.CameraUpdate.newLatLngZoom(
-        maplibre.LatLng(point.latitude, point.longitude),
-        16,
-      ),
+      maplibre.CameraUpdate.newLatLngZoom(maplibre.LatLng(lat, lon), 16),
     );
   }
 
   void _onStyleLoaded() {
     if (mounted) setState(() => _styleLoaded = true);
+    _updateMapPadding();
     _scheduleMarkerSync();
+  }
+
+  void _updateMapPadding() {
+    final controller = _mapController;
+    if (controller != null) {
+      unawaited(controller.setPadding(bottom: widget.bottomPadding));
+    }
   }
 
   void _scheduleMarkerSync() {
@@ -165,16 +175,10 @@ class _FormMapState extends State<FormMap> {
 
   @override
   Widget build(BuildContext context) {
-    // Determina il centro iniziale della mappa con offset
-    LatLng initialCenter;
-    if (widget.initialLatitude != null && widget.initialLongitude != null) {
-      double offsetKm = 0.4; // Km verso nord per centrare sopra il form
-      const kmPerDegree = 111.0;
-      final shiftedLat = widget.initialLatitude! - (offsetKm / kmPerDegree);
-      initialCenter = LatLng(shiftedLat, widget.initialLongitude!);
-    } else {
-      initialCenter = LatLng(41.9028, 12.4964); // Default: Roma
-    }
+    final initialCenter =
+        widget.initialLatitude != null && widget.initialLongitude != null
+        ? LatLng(widget.initialLatitude!, widget.initialLongitude!)
+        : LatLng(41.9028, 12.4964); // Default: Roma
 
     return Stack(
       children: [

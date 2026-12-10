@@ -90,6 +90,9 @@ class _LandmarkFormState extends State<LandmarkForm> {
                 onPositionSet: _onPositionSet,
                 controller: _mapController,
                 gesturesEnabled: !_isFormHovered,
+                bottomPadding: _isCollapsed
+                    ? _collapsedHeight + 8
+                    : _expandedHeight + 8,
                 initialLatitude: widget.initialLatitude,
                 initialLongitude: widget.initialLongitude,
               ),
