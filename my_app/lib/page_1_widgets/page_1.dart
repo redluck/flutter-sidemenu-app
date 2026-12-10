@@ -4,6 +4,8 @@ import 'package:my_app/page_1_widgets/actions_row.dart';
 import 'package:my_app/page_1_widgets/detail_card.dart';
 import 'package:my_app/page_1_widgets/home_map.dart';
 import 'package:my_app/page_1_widgets/landmarks_list.dart';
+import 'package:my_app/map_search.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 class Page1 extends StatefulWidget {
   final String? filterBySet;
@@ -121,6 +123,24 @@ class _Page1State extends State<Page1> {
                         widget.initialLongitude != null
                     ? LatLng(widget.initialLatitude!, widget.initialLongitude!)
                     : null,
+              ),
+            ),
+            Positioned(
+              top: 12,
+              left: 12,
+              right: 12,
+              child: SafeArea(
+                bottom: false,
+                child: PointerInterceptor(
+                  child: MapSearchBox(
+                    onResultSelected: (result) {
+                      _mapController.showSearchResult(
+                        result.latitude,
+                        result.longitude,
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
             /*====================================================================================================+

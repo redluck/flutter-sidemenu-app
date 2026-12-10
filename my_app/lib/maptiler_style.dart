@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+const mapTilerKey = 'k8cZ1Gqxm0TUPe6i10L8';
+
 const _mapTilerStyleUrl =
-    'https://api.maptiler.com/maps/streets-v4/style.json?key=k8cZ1Gqxm0TUPe6i10L8';
+    'https://api.maptiler.com/maps/streets-v4/style.json?key=$mapTilerKey';
 
 Future<String> loadMapTilerStyle() async {
   final response = await http

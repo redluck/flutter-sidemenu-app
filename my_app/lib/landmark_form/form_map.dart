@@ -42,6 +42,7 @@ class _FormMapState extends State<FormMap> {
     super.initState();
     widget.controller.bind(_moveTo);
     widget.controller.bindCurrentLocation(_centerOnCurrentLocation);
+    widget.controller.bindSelectPosition(_selectPosition);
 
     // Se ci sono coordinate iniziali, imposta il marker
     if (widget.initialLatitude != null && widget.initialLongitude != null) {
@@ -76,6 +77,16 @@ class _FormMapState extends State<FormMap> {
     );
   }
 
+  void _selectPosition(double lat, double lon) {
+    setState(() {
+      _tappedLocation = LatLng(lat, lon);
+      _currentLocation = null;
+    });
+    _scheduleMarkerSync();
+    widget.onPositionSet(lat, lon);
+    _moveTo(lat, lon);
+  }
+
   void _onStyleLoaded() {
     if (mounted) setState(() => _styleLoaded = true);
     _updateMapPadding();
@@ -107,14 +118,26 @@ class _FormMapState extends State<FormMap> {
     if (point == null) return;
 
     if (_tappedLocation != null) {
-      await controller.addCircle(
-        maplibre.CircleOptions(
-          geometry: maplibre.LatLng(point.latitude, point.longitude),
-          circleRadius: 10,
-          circleColor: '#F44336',
-          circleStrokeColor: '#FFFFFF',
-          circleStrokeWidth: 2,
-        ),
+      await controller.addCircles(
+        [
+          maplibre.CircleOptions(
+            geometry: maplibre.LatLng(point.latitude, point.longitude),
+            circleRadius: 18,
+            circleColor: '#F44336',
+            circleOpacity: 0.12,
+          ),
+          maplibre.CircleOptions(
+            geometry: maplibre.LatLng(point.latitude, point.longitude),
+            circleRadius: 9,
+            circleColor: '#F44336',
+            circleStrokeColor: '#FFFFFF',
+            circleStrokeWidth: 3,
+          ),
+        ],
+        const [
+          {'type': 'selectedPosition'},
+          {'type': 'selectedPosition'},
+        ],
       );
       return;
     }
@@ -313,6 +336,7 @@ class FormMapController {
   // Riferimento al metodo interno della mappa (_centerOnCurrentLocation)
   // viene assegnato tramite bindCurrentLocation() quando la mappa è pronta
   Future<void> Function()? _centerOnCurrentLocation;
+  void Function(double lat, double lon)? _selectPosition;
 
   // Serve a collegare il controller al metodo interno della mappa (_moveTo)
   // viene chiamato da FormMap nello initState.
@@ -326,6 +350,10 @@ class FormMapController {
     _centerOnCurrentLocation = fn;
   }
 
+  void bindSelectPosition(void Function(double lat, double lon) fn) {
+    _selectPosition = fn;
+  }
+
   // Questo è il metodo pubblico che chiama la mappa per muovere il centro
   // viene usato da altri widget, ad esempio la lista, senza fare setState
   void moveTo(double lat, double lon) {
@@ -335,5 +363,9 @@ class FormMapController {
   // Questo è il metodo pubblico che chiama la mappa per centrarsi sulla posizione corrente
   Future<void> centerOnCurrentLocation() async {
     await _centerOnCurrentLocation?.call();
+  }
+
+  void selectPosition(double lat, double lon) {
+    _selectPosition?.call(lat, lon);
   }
 }

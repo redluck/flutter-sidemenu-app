@@ -52,6 +52,8 @@ class _HomeMapState extends State<HomeMap> {
   List<_PlaceMarker>? _lastScheduledPlaces;
   String? _lastScheduledSelectedId;
   LatLng? _lastScheduledCurrentLocation;
+  LatLng? _searchResultLocation;
+  LatLng? _lastScheduledSearchLocation;
 
   @override
   void initState() {
@@ -59,6 +61,7 @@ class _HomeMapState extends State<HomeMap> {
     _placesStream = _createPlacesStream();
     widget.controller.bind(_moveTo);
     widget.controller.bindCurrentLocation(_centerOnCurrentLocation);
+    widget.controller.bindSearchResult(_showSearchResult);
   }
 
   @override
@@ -100,6 +103,13 @@ class _HomeMapState extends State<HomeMap> {
     _moveToCenter(LatLng(lat, lon), 16.0);
   }
 
+  void _showSearchResult(double lat, double lon) {
+    _moveToCenter(LatLng(lat, lon), 16);
+    setState(() {
+      _searchResultLocation = LatLng(lat, lon);
+    });
+  }
+
   void _onMapCreated(maplibre.MapLibreMapController controller) {
     _mapController = controller;
     controller.onCircleTapped.add(_onCircleTapped);
@@ -110,6 +120,7 @@ class _HomeMapState extends State<HomeMap> {
     _lastScheduledPlaces = null;
     _lastScheduledSelectedId = null;
     _lastScheduledCurrentLocation = null;
+    _lastScheduledSearchLocation = null;
     setState(() => _styleLoaded = true);
     _updateMapPadding();
   }
@@ -131,13 +142,15 @@ class _HomeMapState extends State<HomeMap> {
   void _scheduleMarkerSync(List<_PlaceMarker> places, String selectedId) {
     if (_lastScheduledSelectedId == selectedId &&
         _samePlaceMarkers(_lastScheduledPlaces, places) &&
-        _sameLocation(_lastScheduledCurrentLocation, _currentLocation)) {
+        _sameLocation(_lastScheduledCurrentLocation, _currentLocation) &&
+        _sameLocation(_lastScheduledSearchLocation, _searchResultLocation)) {
       return;
     }
 
     _lastScheduledPlaces = List<_PlaceMarker>.unmodifiable(places);
     _lastScheduledSelectedId = selectedId;
     _lastScheduledCurrentLocation = _currentLocation;
+    _lastScheduledSearchLocation = _searchResultLocation;
     final revision = ++_markerRevision;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_styleLoaded || _mapController == null) return;
@@ -206,6 +219,34 @@ class _HomeMapState extends State<HomeMap> {
         'latitude': place.latitude,
         'longitude': place.longitude,
       });
+    }
+
+    if (_searchResultLocation != null) {
+      options.addAll([
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(
+            _searchResultLocation!.latitude,
+            _searchResultLocation!.longitude,
+          ),
+          circleRadius: 18,
+          circleColor: '#F44336',
+          circleOpacity: 0.12,
+        ),
+        maplibre.CircleOptions(
+          geometry: maplibre.LatLng(
+            _searchResultLocation!.latitude,
+            _searchResultLocation!.longitude,
+          ),
+          circleRadius: 9,
+          circleColor: '#F44336',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 3,
+        ),
+      ]);
+      data.addAll([
+        {'type': 'searchResult'},
+        {'type': 'searchResult'},
+      ]);
     }
 
     if (_currentLocation != null) {
@@ -431,6 +472,7 @@ class HomeMapController {
   // Riferimento al metodo interno della mappa (_centerOnCurrentLocation)
   // viene assegnato tramite bindCurrentLocation() quando la mappa è pronta
   Future<void> Function()? _centerOnCurrentLocation;
+  void Function(double lat, double lon)? _showSearchResult;
 
   // Serve a collegare il controller al metodo interno della mappa (_moveTo)
   // viene chiamato da HomeMap nello initState.
@@ -444,6 +486,10 @@ class HomeMapController {
     _centerOnCurrentLocation = fn;
   }
 
+  void bindSearchResult(void Function(double lat, double lon) fn) {
+    _showSearchResult = fn;
+  }
+
   // Questo è il metodo pubblico che chiama la mappa per muovere il centro
   // viene usato da altri widget, ad esempio la lista, senza fare setState
   void moveTo(double lat, double lon) {
@@ -453,5 +499,9 @@ class HomeMapController {
   // Questo è il metodo pubblico che chiama la mappa per centrarsi sulla posizione corrente
   Future<void> centerOnCurrentLocation() async {
     await _centerOnCurrentLocation?.call();
+  }
+
+  void showSearchResult(double lat, double lon) {
+    _showSearchResult?.call(lat, lon);
   }
 }

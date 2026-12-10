@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:my_app/landmark_form/actions_row_form.dart';
 import 'package:my_app/landmark_form/form_box.dart';
 import 'package:my_app/landmark_form/form_map.dart';
+import 'package:my_app/map_search.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 class LandmarkForm extends StatefulWidget {
   final String? placeId;
@@ -95,6 +97,24 @@ class _LandmarkFormState extends State<LandmarkForm> {
                     : _expandedHeight + 8,
                 initialLatitude: widget.initialLatitude,
                 initialLongitude: widget.initialLongitude,
+              ),
+            ),
+            Positioned(
+              top: 12,
+              left: 12,
+              right: 12,
+              child: SafeArea(
+                bottom: false,
+                child: PointerInterceptor(
+                  child: MapSearchBox(
+                    onResultSelected: (result) {
+                      _mapController.selectPosition(
+                        result.latitude,
+                        result.longitude,
+                      );
+                    },
+                  ),
+                ),
               ),
             ),
             /*====================================================================================================+
