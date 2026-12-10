@@ -63,7 +63,14 @@ class _Page1State extends State<Page1> {
     setState(() => _isListHovered = isHovered);
   }
 
-  void _onMarkerTap(String id, String name, String description, String set, double latitude, double longitude) {
+  void _onMarkerTap(
+    String id,
+    String name,
+    String description,
+    String set,
+    double latitude,
+    double longitude,
+  ) {
     setState(() {
       _selectedId = id;
       _selectedIdNotifier.value = id;
@@ -109,7 +116,9 @@ class _Page1State extends State<Page1> {
                 bottomPadding: _expandedHeight + 8,
                 selectedPlaceIdNotifier: _selectedIdNotifier,
                 selectedSet: widget.filterBySet,
-                initialCenter: widget.initialLatitude != null && widget.initialLongitude != null
+                initialCenter:
+                    widget.initialLatitude != null &&
+                        widget.initialLongitude != null
                     ? LatLng(widget.initialLatitude!, widget.initialLongitude!)
                     : null,
               ),
@@ -179,6 +188,26 @@ class _Page1State extends State<Page1> {
                                 longitude: _selectedLongitude,
                                 collapsed: _isCollapsed,
                                 onDelete: _onIconListPressed,
+                                onUpdate:
+                                    ({
+                                      required name,
+                                      required description,
+                                      required set,
+                                      required latitude,
+                                      required longitude,
+                                    }) {
+                                      setState(() {
+                                        _selectedTitle = name;
+                                        _selectedDescription = description;
+                                        _selectedSet = set;
+                                        _selectedLatitude = latitude;
+                                        _selectedLongitude = longitude;
+                                      });
+                                      _mapController.moveTo(
+                                        latitude,
+                                        longitude,
+                                      );
+                                    },
                               ),
                       ],
                     ),

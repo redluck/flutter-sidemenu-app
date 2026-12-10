@@ -232,8 +232,19 @@ class _FormBoxState extends State<FormBox> {
                                       ),
                                     );
 
-                                    // Navigate back to page 1
-                                    navigator.pop();
+                                    // Restituisce i nuovi dati al dettaglio
+                                    navigator.pop({
+                                      'name': _nameController.text,
+                                      'description':
+                                          _descriptionController.text,
+                                      'set': _setController.text,
+                                      'latitude': double.parse(
+                                        _latitudeController.text,
+                                      ),
+                                      'longitude': double.parse(
+                                        _longitudeController.text,
+                                      ),
+                                    });
                                   } else {
                                     // Aggiungi nuovo landmark
                                     await _firestoreService.addPlace(
