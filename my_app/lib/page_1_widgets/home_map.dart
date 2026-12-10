@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -59,6 +60,8 @@ class _HomeMapState extends State<HomeMap> {
   final List<maplibre.Circle> _searchResultCircles = [];
   final List<maplibre.Circle> _currentLocationCircles = [];
   String? _syncedSelectedPlaceId;
+  LatLng? _syncedSearchResultLocation;
+  LatLng? _syncedCurrentLocation;
 
   @override
   void initState() {
@@ -130,6 +133,8 @@ class _HomeMapState extends State<HomeMap> {
     _searchResultCircles.clear();
     _currentLocationCircles.clear();
     _syncedSelectedPlaceId = null;
+    _syncedSearchResultLocation = null;
+    _syncedCurrentLocation = null;
     setState(() => _styleLoaded = true);
     _updateMapPadding();
   }
@@ -152,6 +157,7 @@ class _HomeMapState extends State<HomeMap> {
     math.Point<double> point,
     maplibre.LatLng coordinates,
   ) async {
+    if (!kIsWeb) return;
     final places = _lastScheduledPlaces;
     final controller = _mapController;
     if (places == null || places.isEmpty || controller == null) return;
@@ -257,16 +263,17 @@ class _HomeMapState extends State<HomeMap> {
       final circle = _placeCircles[place.id];
       if (circle != null) {
         if (place.id == selectedId || place.id == _syncedSelectedPlaceId) {
-          await controller.updateCircle(
-            circle,
-            maplibre.CircleOptions(
-              circleRadius: 9,
-              circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
-              circleStrokeColor: '#FFFFFF',
-              circleStrokeWidth: 1,
+          unawaited(
+            controller.updateCircle(
+              circle,
+              maplibre.CircleOptions(
+                circleRadius: 9,
+                circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
+                circleStrokeColor: '#FFFFFF',
+                circleStrokeWidth: 1,
+              ),
             ),
           );
-          if (!mounted || revision != _markerRevision) return;
         }
       } else {
         missingPlaces.add(place);
@@ -303,11 +310,17 @@ class _HomeMapState extends State<HomeMap> {
       }
     }
 
-    if (_searchResultCircles.isNotEmpty) {
-      await controller.removeCircles(_searchResultCircles);
-      _searchResultCircles.clear();
+    if (!_sameLocation(_syncedSearchResultLocation, _searchResultLocation)) {
+      if (_searchResultCircles.isNotEmpty) {
+        await controller.removeCircles(_searchResultCircles);
+        if (!mounted || revision != _markerRevision) return;
+        _searchResultCircles.clear();
+      }
+      _syncedSearchResultLocation = _searchResultLocation;
     }
-    if (_searchResultLocation != null) {
+    if (_searchResultLocation != null &&
+        _searchResultCircles.isEmpty &&
+        _sameLocation(_syncedSearchResultLocation, _searchResultLocation)) {
       final circles = await controller.addCircles(
         [
           maplibre.CircleOptions(
@@ -338,11 +351,17 @@ class _HomeMapState extends State<HomeMap> {
       _searchResultCircles.addAll(circles);
     }
 
-    if (_currentLocationCircles.isNotEmpty) {
-      await controller.removeCircles(_currentLocationCircles);
-      _currentLocationCircles.clear();
+    if (!_sameLocation(_syncedCurrentLocation, _currentLocation)) {
+      if (_currentLocationCircles.isNotEmpty) {
+        await controller.removeCircles(_currentLocationCircles);
+        if (!mounted || revision != _markerRevision) return;
+        _currentLocationCircles.clear();
+      }
+      _syncedCurrentLocation = _currentLocation;
     }
-    if (_currentLocation != null) {
+    if (_currentLocation != null &&
+        _currentLocationCircles.isEmpty &&
+        _sameLocation(_syncedCurrentLocation, _currentLocation)) {
       final circles = await controller.addCircles(
         [
           maplibre.CircleOptions(
@@ -503,7 +522,7 @@ class _HomeMapState extends State<HomeMap> {
                       onMapCreated: _onMapCreated,
                       onStyleLoadedCallback: _onStyleLoaded,
                       onMapClick: _onMapClick,
-                      featureTapsTriggersMapClick: true,
+                      featureTapsTriggersMapClick: kIsWeb,
                       annotationConsumeTapEvents: const [
                         maplibre.AnnotationType.circle,
                       ],
