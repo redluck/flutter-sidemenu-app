@@ -135,41 +135,8 @@ class _HomeMapState extends State<HomeMap> {
     _syncedSelectedPlaceId = null;
     _syncedSearchResultLocation = null;
     _syncedCurrentLocation = null;
-    unawaited(_configureMarkerFeatureState());
     setState(() => _styleLoaded = true);
     _updateMapPadding();
-  }
-
-  Future<void> _configureMarkerFeatureState() async {
-    final controller = _mapController;
-    if (controller == null) return;
-
-    if (!kIsWeb && defaultTargetPlatform != TargetPlatform.android) {
-      return;
-    }
-
-    final layerIds = controller.circleManager?.layerIds;
-    if (layerIds == null || layerIds.isEmpty) return;
-
-    await controller.setLayerProperties(
-      layerIds.first,
-      maplibre.CircleLayerProperties(
-        circleRadius: 9,
-        circleColor: const [
-          'case',
-          [
-            '==',
-            ['feature-state', 'selected'],
-            true,
-          ],
-          '#4CAF50',
-          '#F44336',
-        ],
-        circleStrokeWidth: 1,
-        circleStrokeColor: '#FFFFFF',
-      ),
-    );
-    if (!mounted) return;
   }
 
   void _onCircleTapped(maplibre.Circle circle) {
@@ -192,56 +159,39 @@ class _HomeMapState extends State<HomeMap> {
     final controller = _mapController;
     if (controller == null) return;
 
+    final selectedCircle = _placeCircles[id];
+    if (selectedCircle != null) {
+      unawaited(
+        controller.updateCircle(
+          selectedCircle,
+          maplibre.CircleOptions(
+            circleRadius: 9,
+            circleColor: '#4CAF50',
+            circleStrokeColor: '#FFFFFF',
+            circleStrokeWidth: 1,
+          ),
+        ),
+      );
+    }
+
     final previousId = _syncedSelectedPlaceId;
-    if (kIsWeb || defaultTargetPlatform == TargetPlatform.android) {
-      unawaited(_setMarkerFeatureState(id, true));
-      if (previousId != null && previousId != id) {
-        unawaited(_setMarkerFeatureState(previousId, false));
-      }
-    } else {
-      final selectedCircle = _placeCircles[id];
-      if (selectedCircle != null) {
+    if (previousId != null && previousId != id) {
+      final previousCircle = _placeCircles[previousId];
+      if (previousCircle != null) {
         unawaited(
           controller.updateCircle(
-            selectedCircle,
+            previousCircle,
             maplibre.CircleOptions(
               circleRadius: 9,
-              circleColor: '#4CAF50',
+              circleColor: '#F44336',
               circleStrokeColor: '#FFFFFF',
               circleStrokeWidth: 1,
             ),
           ),
         );
       }
-      if (previousId != null && previousId != id) {
-        final previousCircle = _placeCircles[previousId];
-        if (previousCircle != null) {
-          unawaited(
-            controller.updateCircle(
-              previousCircle,
-              maplibre.CircleOptions(
-                circleRadius: 9,
-                circleColor: '#F44336',
-                circleStrokeColor: '#FFFFFF',
-                circleStrokeWidth: 1,
-              ),
-            ),
-          );
-        }
-      }
     }
     _syncedSelectedPlaceId = id;
-  }
-
-  Future<void> _setMarkerFeatureState(String id, bool selected) async {
-    final controller = _mapController;
-    if (controller == null) return;
-    final layerIds = controller.circleManager?.layerIds;
-    if (layerIds == null || layerIds.isEmpty) return;
-    final featureId = _placeCircles[id]?.id ?? id;
-    await controller.setFeatureState(layerIds.first, featureId, {
-      'selected': selected,
-    });
   }
 
   Future<void> _onMapClick(
@@ -357,21 +307,17 @@ class _HomeMapState extends State<HomeMap> {
         final isSelected = place.id == selectedId;
         final wasSelected = place.id == _syncedSelectedPlaceId;
         if (isSelected != wasSelected) {
-          if (kIsWeb || defaultTargetPlatform == TargetPlatform.android) {
-            unawaited(_setMarkerFeatureState(place.id, isSelected));
-          } else {
-            unawaited(
-              controller.updateCircle(
-                circle,
-                maplibre.CircleOptions(
-                  circleRadius: 9,
-                  circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
-                  circleStrokeColor: '#FFFFFF',
-                  circleStrokeWidth: 1,
-                ),
+          unawaited(
+            controller.updateCircle(
+              circle,
+              maplibre.CircleOptions(
+                circleRadius: 9,
+                circleColor: place.id == selectedId ? '#4CAF50' : '#F44336',
+                circleStrokeColor: '#FFFFFF',
+                circleStrokeWidth: 1,
               ),
-            );
-          }
+            ),
+          );
         }
       } else {
         missingPlaces.add(place);
@@ -405,11 +351,6 @@ class _HomeMapState extends State<HomeMap> {
       if (!mounted || revision != _markerRevision) return;
       for (var index = 0; index < missingPlaces.length; index++) {
         _placeCircles[missingPlaces[index].id] = circles[index];
-      }
-      if (kIsWeb || defaultTargetPlatform == TargetPlatform.android) {
-        for (final place in missingPlaces) {
-          unawaited(_setMarkerFeatureState(place.id, place.id == selectedId));
-        }
       }
     }
 
