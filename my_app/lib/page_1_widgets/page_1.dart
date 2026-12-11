@@ -84,12 +84,9 @@ class _Page1State extends State<Page1> {
       _markerTapped = true;
     });
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_selectedIdNotifier.value != id) {
-        _selectedIdNotifier.value = id;
-      }
-    });
+    if (_selectedIdNotifier.value != id) {
+      _selectedIdNotifier.value = id;
+    }
   }
 
   void _onIconListPressed() {
