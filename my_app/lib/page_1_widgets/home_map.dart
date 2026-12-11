@@ -143,14 +143,55 @@ class _HomeMapState extends State<HomeMap> {
     final data = circle.data;
     if (data == null || data['type'] != 'place') return;
 
+    final id = data['id'] as String;
+    _updateSelectedCircleImmediately(id);
     widget.onMarkerTap(
-      data['id'] as String,
+      id,
       data['name'] as String,
       data['description'] as String,
       data['set'] as String,
       (data['latitude'] as num).toDouble(),
       (data['longitude'] as num).toDouble(),
     );
+  }
+
+  void _updateSelectedCircleImmediately(String id) {
+    final controller = _mapController;
+    if (controller == null) return;
+
+    final selectedCircle = _placeCircles[id];
+    if (selectedCircle != null) {
+      unawaited(
+        controller.updateCircle(
+          selectedCircle,
+          maplibre.CircleOptions(
+            circleRadius: 9,
+            circleColor: '#4CAF50',
+            circleStrokeColor: '#FFFFFF',
+            circleStrokeWidth: 1,
+          ),
+        ),
+      );
+    }
+
+    final previousId = _syncedSelectedPlaceId;
+    if (previousId != null && previousId != id) {
+      final previousCircle = _placeCircles[previousId];
+      if (previousCircle != null) {
+        unawaited(
+          controller.updateCircle(
+            previousCircle,
+            maplibre.CircleOptions(
+              circleRadius: 9,
+              circleColor: '#F44336',
+              circleStrokeColor: '#FFFFFF',
+              circleStrokeWidth: 1,
+            ),
+          ),
+        );
+      }
+    }
+    _syncedSelectedPlaceId = id;
   }
 
   Future<void> _onMapClick(
@@ -178,6 +219,7 @@ class _HomeMapState extends State<HomeMap> {
     }
 
     if (nearest != null) {
+      _updateSelectedCircleImmediately(nearest.id);
       widget.onMarkerTap(
         nearest.id,
         nearest.name,
@@ -262,7 +304,9 @@ class _HomeMapState extends State<HomeMap> {
     for (final place in places) {
       final circle = _placeCircles[place.id];
       if (circle != null) {
-        if (place.id == selectedId || place.id == _syncedSelectedPlaceId) {
+        final isSelected = place.id == selectedId;
+        final wasSelected = place.id == _syncedSelectedPlaceId;
+        if (isSelected != wasSelected) {
           unawaited(
             controller.updateCircle(
               circle,
