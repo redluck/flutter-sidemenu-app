@@ -57,6 +57,7 @@ class _HomeMapState extends State<HomeMap> {
   LatLng? _searchResultLocation;
   LatLng? _lastScheduledSearchLocation;
   final Map<String, maplibre.Circle> _placeCircles = {};
+  final Map<String, _PlaceMarker> _syncedPlaces = {};
   final List<maplibre.Circle> _searchResultCircles = [];
   final List<maplibre.Circle> _currentLocationCircles = [];
   String? _syncedSelectedPlaceId;
@@ -130,6 +131,7 @@ class _HomeMapState extends State<HomeMap> {
     _lastScheduledCurrentLocation = null;
     _lastScheduledSearchLocation = null;
     _placeCircles.clear();
+    _syncedPlaces.clear();
     _searchResultCircles.clear();
     _currentLocationCircles.clear();
     _syncedSelectedPlaceId = null;
@@ -143,15 +145,30 @@ class _HomeMapState extends State<HomeMap> {
     final data = circle.data;
     if (data == null || data['type'] != 'place') return;
 
-    final id = data['id'] as String;
+    _onPlaceTapped(data['id'] as String);
+  }
+
+  void _onPlaceTapped(String id) {
+    final places = _lastScheduledPlaces;
+    if (places == null) return;
+
+    _PlaceMarker? tappedPlace;
+    for (final place in places) {
+      if (place.id == id) {
+        tappedPlace = place;
+        break;
+      }
+    }
+    if (tappedPlace == null) return;
+
     _updateSelectedCircleImmediately(id);
     widget.onMarkerTap(
-      id,
-      data['name'] as String,
-      data['description'] as String,
-      data['set'] as String,
-      (data['latitude'] as num).toDouble(),
-      (data['longitude'] as num).toDouble(),
+      tappedPlace.id,
+      tappedPlace.name,
+      tappedPlace.description,
+      tappedPlace.set,
+      tappedPlace.latitude,
+      tappedPlace.longitude,
     );
   }
 
@@ -219,15 +236,7 @@ class _HomeMapState extends State<HomeMap> {
     }
 
     if (nearest != null) {
-      _updateSelectedCircleImmediately(nearest.id);
-      widget.onMarkerTap(
-        nearest.id,
-        nearest.name,
-        nearest.description,
-        nearest.set,
-        nearest.latitude,
-        nearest.longitude,
-      );
+      _onPlaceTapped(nearest.id);
     }
   }
 
@@ -265,18 +274,20 @@ class _HomeMapState extends State<HomeMap> {
     if (previous == null || previous.length != current.length) return false;
 
     for (var index = 0; index < previous.length; index++) {
-      final oldPlace = previous[index];
-      final newPlace = current[index];
-      if (oldPlace.id != newPlace.id ||
-          oldPlace.name != newPlace.name ||
-          oldPlace.description != newPlace.description ||
-          oldPlace.set != newPlace.set ||
-          oldPlace.latitude != newPlace.latitude ||
-          oldPlace.longitude != newPlace.longitude) {
+      if (!_samePlaceMarker(previous[index], current[index])) {
         return false;
       }
     }
     return true;
+  }
+
+  bool _samePlaceMarker(_PlaceMarker first, _PlaceMarker second) {
+    return first.id == second.id &&
+        first.name == second.name &&
+        first.description == second.description &&
+        first.set == second.set &&
+        first.latitude == second.latitude &&
+        first.longitude == second.longitude;
   }
 
   Future<void> _syncMarkers(
@@ -287,16 +298,22 @@ class _HomeMapState extends State<HomeMap> {
     final controller = _mapController;
     if (controller == null || !_styleLoaded) return;
 
-    final placeIds = places.map((place) => place.id).toSet();
-    final removedPlaceCircles = _placeCircles.entries
-        .where((entry) => !placeIds.contains(entry.key))
-        .map((entry) => entry.value)
-        .toList();
-    if (removedPlaceCircles.isNotEmpty) {
-      await controller.removeCircles(removedPlaceCircles);
+    final placesById = {for (final place in places) place.id: place};
+    final stalePlaceEntries = _placeCircles.entries.where((entry) {
+      final currentPlace = placesById[entry.key];
+      final syncedPlace = _syncedPlaces[entry.key];
+      return currentPlace == null ||
+          syncedPlace == null ||
+          !_samePlaceMarker(syncedPlace, currentPlace);
+    }).toList();
+    if (stalePlaceEntries.isNotEmpty) {
+      await controller.removeCircles(
+        stalePlaceEntries.map((entry) => entry.value).toList(),
+      );
       if (!mounted || revision != _markerRevision) return;
-      for (final circle in removedPlaceCircles) {
-        _placeCircles.removeWhere((id, value) => value == circle);
+      for (final entry in stalePlaceEntries) {
+        _placeCircles.remove(entry.key);
+        _syncedPlaces.remove(entry.key);
       }
     }
 
@@ -350,7 +367,9 @@ class _HomeMapState extends State<HomeMap> {
       );
       if (!mounted || revision != _markerRevision) return;
       for (var index = 0; index < missingPlaces.length; index++) {
-        _placeCircles[missingPlaces[index].id] = circles[index];
+        final place = missingPlaces[index];
+        _placeCircles[place.id] = circles[index];
+        _syncedPlaces[place.id] = place;
       }
     }
 
