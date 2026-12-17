@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as maplibre;
+import 'country_flag_icon.dart';
 import 'firebase_options.dart';
 import 'page_3.dart';
 import 'page_2.dart';
@@ -134,7 +135,7 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             ListTile(
-              leading: const Text('🇬🇧', style: TextStyle(fontSize: 22)),
+              leading: const CountryFlagIcon.unitedKingdom(),
               title: const Text('London'),
               selected: _selectedIndex == 1, // Highlight if selected
               onTap: () {
@@ -142,7 +143,7 @@ class _HomePageState extends State<HomePage> {
               },
             ),
             ListTile(
-              leading: const Text('🇵🇱', style: TextStyle(fontSize: 22)),
+              leading: const CountryFlagIcon.poland(),
               title: const Text('Warsaw'),
               selected: _selectedIndex == 2, // Highlight if selected
               onTap: () {
